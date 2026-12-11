@@ -1,0 +1,11 @@
+{
+"history":["Past history of recurrent childhood fever","Family history records a previous illness","Earlier records describe a previous admission","Medical history includes a past injury","History of surgery in childhood"],
+"symptoms":["Reports headache and fatigue","Patient reports tiredness for three days","Complains of cough and sore throat","Reports dizziness with weakness","Pain reported since yesterday"],
+"conditions":["Known condition documented as asthma","Chronic diabetes on the problem list","Existing condition hypertension","Ongoing condition noted in record","Established diagnosis recorded previously"],
+"medications":["Current medications include tablet A","Taking medication daily","Drug name and dose listed on prescription","Current medicine recorded with dose in mg","Medication list includes oral tablets"],
+"allergies":["Allergy to penicillin recorded","Known allergies include pollen","Allergic reaction to latex","No known drug allergies reported","Allergen listed as dust"],
+"labs":["Hemoglobin result 12.4 g/dL","Serum sodium 138 mmol/L","Laboratory finding fasting glucose 92 mg/dL","Platelet count and white blood cell count reported","Lab result potassium 4.1 mmol/L"],
+"treatments":["Previous treatment included physiotherapy","Previously underwent a procedure","Prior treatments documented in discharge note","Past treatment with rehabilitation","Completed previous course of therapy"],
+"observations":["Pulse recorded at clinic","Temperature and blood pressure measured","Clinical observation recorded by nurse","Respiratory rate documented at visit","Examination finding noted in record"],
+"uncertain":["Unclear handwriting in report","Information unavailable or uncertain","Medication dose illegible","Unknown date on document","Verification needed for missing units"]
+}

@@ -1,0 +1,23 @@
+CREATE TABLE roles (name TEXT PRIMARY KEY);
+INSERT INTO roles VALUES ('admin'), ('doctor'), ('staff'), ('patient');
+CREATE TABLE permissions (role TEXT NOT NULL REFERENCES roles(name), capability TEXT NOT NULL, PRIMARY KEY (role,capability));
+INSERT INTO permissions VALUES ('admin','accounts'),('admin','audit'),('admin','delete'),('doctor','clinical'),('doctor','review'),('staff','clinical'),('staff','intake'),('patient','clinical');
+CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL REFERENCES roles(name), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), created TEXT NOT NULL);
+CREATE TABLE doctors (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
+CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires BIGINT NOT NULL);
+CREATE INDEX sessions_user ON sessions(user_id);
+CREATE TABLE login_limits (bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires BIGINT NOT NULL);
+CREATE TABLE patients (id TEXT PRIMARY KEY, name TEXT NOT NULL, dob TEXT NOT NULL, contact TEXT NOT NULL, owner TEXT UNIQUE REFERENCES users(id), doctor TEXT NOT NULL REFERENCES doctors(user_id), created TEXT NOT NULL);
+CREATE INDEX patients_doctor ON patients(doctor);
+CREATE INDEX patients_name ON patients(name);
+CREATE TABLE records (id TEXT PRIMARY KEY, patient TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE, intake TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL);
+CREATE INDEX records_patient ON records(patient,created);
+CREATE TABLE documents (id TEXT PRIMARY KEY, record TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE, filename TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, content BYTEA NOT NULL, created TEXT NOT NULL);
+CREATE INDEX docs_record ON documents(record);
+CREATE TABLE ocr_results (document TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE, raw_text TEXT NOT NULL, verified_text TEXT, engine TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('review','failed','verified')), reviewer TEXT REFERENCES users(id));
+CREATE TABLE summaries (id TEXT PRIMARY KEY, record TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE, source_revision INTEGER NOT NULL, body TEXT NOT NULL, engine TEXT NOT NULL, author TEXT NOT NULL REFERENCES users(id), version INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL);
+CREATE INDEX summaries_record ON summaries(record,created);
+CREATE TABLE approvals (summary TEXT PRIMARY KEY REFERENCES summaries(id) ON DELETE CASCADE, doctor TEXT NOT NULL REFERENCES doctors(user_id), approved TEXT NOT NULL);
+CREATE TABLE audit (id TEXT PRIMARY KEY, actor TEXT, action TEXT NOT NULL, target TEXT NOT NULL, created TEXT NOT NULL);
+CREATE INDEX audit_created ON audit(created);
+
