@@ -54,7 +54,7 @@ def get_config() -> AppConfig:
     max_mb = int(_get_setting("MAX_UPLOAD_MB", "10"))
     return AppConfig(
         gemini_api_key=_get_setting("GEMINI_API_KEY", ""),
-        gemini_model=_get_setting("GEMINI_MODEL", "gemini-2.5-flash"),
+        gemini_model=_get_setting("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         db_path=db_path,
         upload_dir=upload_dir,
         sample_dir=sample_dir,
