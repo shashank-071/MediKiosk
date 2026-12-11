@@ -119,11 +119,14 @@ with st.sidebar:
 
     st.divider()
     st.markdown("#### AI Engine Configuration")
+    if cfg.gemini_api_key:
+        st.success("Gemini API Key configured via environment/secrets.", icon="🔑")
     gemini_key_input = st.text_input(
-        "Gemini Free API Key (optional)",
-        value=cfg.gemini_api_key,
+        "Override Gemini API Key (optional)",
+        value="",
         type="password",
-        help="Enter your free Google AI Studio key or leave blank to use Offline Fallback.",
+        placeholder="Paste key only if overriding server secret",
+        help="Uses Streamlit Secrets / .env automatically when configured, or falls back offline.",
     )
     force_offline = st.toggle(
         "Force Offline Fallback Mode",

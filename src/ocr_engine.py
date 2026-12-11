@@ -139,25 +139,29 @@ def _ocr_image_bytes(img_bytes: bytes) -> tuple[str, float | None, str]:
 
     tesseract_cmd = resolve_tesseract_cmd()
     if tesseract_cmd:
-        pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
-        gray = cv2.cvtColor(preprocessed_rgb, cv2.COLOR_RGB2GRAY)
-        data = pytesseract.image_to_data(
-            gray, config="--oem 3 --psm 6", output_type=pytesseract.Output.DICT
-        )
-        confs = []
-        for i, word in enumerate(data.get("text", [])):
-            if (word or "").strip():
-                try:
-                    c = float(data["conf"][i])
-                    if c >= 0:
-                        confs.append(c)
-                except (TypeError, ValueError):
-                    pass
-        text = pytesseract.image_to_string(gray, config="--oem 3 --psm 6").strip()
-        mean_conf = round(sum(confs) / len(confs), 2) if confs else None
-        return text, mean_conf, "tesseract_ocr"
+        try:
+            pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+            gray = cv2.cvtColor(preprocessed_rgb, cv2.COLOR_RGB2GRAY)
+            data = pytesseract.image_to_data(
+                gray, config="--oem 3 --psm 6", output_type=pytesseract.Output.DICT
+            )
+            confs = []
+            for i, word in enumerate(data.get("text", [])):
+                if (word or "").strip():
+                    try:
+                        c = float(data["conf"][i])
+                        if c >= 0:
+                            confs.append(c)
+                    except (TypeError, ValueError):
+                        pass
+            text = pytesseract.image_to_string(gray, config="--oem 3 --psm 6").strip()
+            if text:
+                mean_conf = round(sum(confs) / len(confs), 2) if confs else None
+                return text, mean_conf, "tesseract_ocr"
+        except Exception:
+            pass
 
-    # Pure-Python RapidOCR (ONNX) — works cleanly without external Windows binaries
+    # Pure-Python RapidOCR (ONNX) — works cross-platform and as fallback
     ocr = _get_rapidocr()
     result, _elapsed = ocr(preprocessed_rgb)
     if not result:
