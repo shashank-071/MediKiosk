@@ -142,6 +142,21 @@ def _build_prompt(
     return "\n".join(sections)
 
 
+class GeminiRequestError(RuntimeError):
+    """Only fixed, credential-free diagnostic messages."""
+    def __init__(self, status: int):
+        self.status = status
+        messages = {
+            400: "Invalid API key or request",
+            401: "Authentication failed",
+            403: "Project or API access denied",
+            404: "Model unavailable",
+            429: "Quota or rate limit exceeded",
+            503: "Gemini temporarily unavailable",
+        }
+        super().__init__(f"Gemini HTTP {status}: {messages.get(status, 'Request failed')}")
+
+
 def _call_gemini(prompt: str, api_key: str, model: str) -> dict[str, Any]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
@@ -150,15 +165,18 @@ def _call_gemini(prompt: str, api_key: str, model: str) -> dict[str, Any]:
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
     with httpx.Client(timeout=35) as client:
-        resp = client.post(url, params={"key": api_key}, json=payload)
+        resp = client.post(url, headers={"x-goog-api-key": api_key}, json=payload)
     if resp.status_code >= 400:
-        raise RuntimeError(f"Gemini API HTTP {resp.status_code}: {resp.text[:250]}")
+        raise GeminiRequestError(resp.status_code)
 
     data = resp.json()
-    text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+    text = "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"] if not part.get("thought")).strip()
     if text.startswith("```"):
         text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("```"))
-    return _normalize_summary(json.loads(text))
+    raw = json.loads(text)
+    if not isinstance(raw, dict) or not all(key in raw for key in SUMMARY_SCHEMA_KEYS):
+        raise ValueError("Incomplete structured response")
+    return _normalize_summary(raw)
 
 
 def _extract_ocr_findings(documents: list[dict[str, Any]]) -> tuple[list[str], list[str], list[str], list[str]]:
@@ -297,7 +315,14 @@ def summarize_patient_record(
 
     prompt = _build_prompt(patient, intake, documents)
     try:
-        structured = _call_gemini(prompt, api_key=api_key, model=cfg.gemini_model)
+        model = cfg.gemini_model.removeprefix("models/")
+        try:
+            structured = _call_gemini(prompt, api_key=api_key, model=model)
+        except GeminiRequestError as exc:
+            if exc.status != 404 or model == "gemini-3.5-flash-lite":
+                raise
+            model = "gemini-3.5-flash-lite"
+            structured = _call_gemini(prompt, api_key=api_key, model=model)
         # Always flag unverified OCR docs
         for doc in documents:
             if not doc.get("is_verified"):
@@ -306,10 +331,18 @@ def summarize_patient_record(
                     structured["missing_or_uncertain_information"].append(note)
         return SummarizationOutcome(
             generation_mode="gemini_api",
-            model_name=cfg.gemini_model,
+            model_name=model,
             structured_summary=structured,
         )
     except Exception as exc:
+        if isinstance(exc, GeminiRequestError):
+            reason = str(exc)
+        elif isinstance(exc, httpx.TimeoutException):
+            reason = "Gemini request timed out"
+        elif isinstance(exc, httpx.RequestError):
+            reason = "Gemini network request failed"
+        else:
+            reason = "Gemini returned an invalid or incomplete response"
         return generate_offline_fallback_summary(
-            patient, intake, documents, reason=f"Gemini API unreachable or failed: {exc}"
+            patient, intake, documents, reason=reason
         )
